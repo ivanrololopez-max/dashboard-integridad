@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Integridad – Barra de Avance con Rangos Marcados</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --on-surface: #e0e0e0;
+      --red: #e53935;
+      --yellow: #ffa726;
+      --green: #43a047;
+      --bar-bg: #333;
+      --marker-red: rgba(229, 57, 53, 0.4);
+      --marker-yellow: rgba(255, 167, 38, 0.4);
+      --marker-green: rgba(67, 160, 71, 0.4);
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--on-surface);
+      font-family: Arial, sans-serif;
+    }
+    header {
+      background-color: var(--surface);
+      color: var(--on-surface);
+      padding: 1rem;
+      text-align: center;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 1rem auto;
+      padding: 0 1rem;
+    }
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .top-controls button, .top-controls input[type=file], .top-controls label {
+      margin: 0.3rem;
+      background: var(--surface);
+      color: var(--on-surface);
+      border: 1px solid #555;
+      padding: 0.4rem 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    /* Barra de avance general con marcadores */
+    #gauge-bar-wrapper {
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .progress-bar-bg {
+      position: relative;
+      background: var(--bar-bg);
+      border-radius: 4px;
+      overflow: hidden;
+      height: 30px;
+      width: 100%;
+    }
+    .marker {
+      position: absolute;
+      top: 0;
+      height: 100%;
+    }
+    .marker-red {
+      left: 0;
+      width: 50%;
+      background: var(--marker-red);
+    }
+    .marker-yellow {
+      left: 50%;
+      width: 20%;
+      background: var(--marker-yellow);
+    }
+    .marker-green {
+      left: 70%;
+      width: 30%;
+      background: var(--marker-green);
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.5s, background-color 0.5s;
+      position: relative;
+      z-index: 2;
+    }
+    .gauge-text {
+      margin-top: 0.5rem;
+      font-size: 1.3rem;
+      color: var(--on-surface);
+      text-align: center;
+    }
+
+    /* Grilla de barras de categoría */
+    #categories-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .category-bar {
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .category-bar .bar-wrapper {
+      background: #2a2a2a;
+      border-radius: 4px;
+      overflow: hidden;
+      height: 24px;
+      margin-top: 0.5rem;
+    }
+    .category-bar .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.5s, background-color 0.5s;
+    }
+    .category-bar .bar-label {
+      margin-top: 0.3rem;
+      font-size: 0.9rem;
+    }
+
+    details {
+      background: var(--surface);
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      padding: 1rem;
+    }
+    details summary {
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      color: #90caf9;
+      margin-bottom: 0.5rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.5rem;
+    }
+    table th, table td {
+      border: 1px solid #3a3a3a;
+      padding: 0.5rem;
+      text-align: left;
+      color: var(--on-surface);
+    }
+    table th {
+      background-color: #2a2a2a;
+    }
+    table td select {
+      width: 60px;
+      background: var(--surface);
+      color: var(--on-surface);
+      border: 1px solid #3a3a3a;
+    }
+    .actions button {
+      margin-right: 0.3rem;
+      background: var(--surface);
+      color: var(--on-surface);
+      border: 1px solid #555;
+      padding: 0.2rem 0.4rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .add-indicator-btn {
+      margin-top: 0.5rem;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.9rem;
+      background: var(--surface);
+      color: var(--on-surface);
+      border: 1px solid #555;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    /* Modal observaciones */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+    }
+    .modal {
+      background: var(--surface);
+      border-radius: 8px;
+      max-width: 600px;
+      width: 90%;
+      padding: 1rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .modal-header {
+      font-size: 1.3rem;
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-content {
+      margin-bottom: 1rem;
+    }
+    .modal-content label {
+      display: block;
+      margin-top: 0.5rem;
+      color: var(--on-surface);
+    }
+    .modal-content textarea {
+      width: 100%;
+      min-height: 60px;
+      background: #2a2a2a;
+      color: var(--on-surface);
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      padding: 0.4rem;
+      resize: vertical;
+    }
+    .modal-content input[type=text] {
+      width: 100%;
+      background: #2a2a2a;
+      color: var(--on-surface);
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      padding: 0.3rem;
+    }
+    .modal-actions {
+      text-align: right;
+    }
+    .modal-actions button {
+      background: var(--surface);
+      color: var(--on-surface);
+      border: 1px solid #555;
+      padding: 0.4rem 0.8rem;
+      border-radius: 4px;
+      margin-left: 0.5rem;
+      cursor: pointer;
+    }
+
+    @media (max-width: 768px) {
+      #categories-bars {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Dashboard del Sistema de Integridad Institucional</h1>
+  </header>
+
+  <div class="container">
+    <div class="top-controls">
+      <button id="btn-export-json">Exportar JSON</button>
+      <button id="btn-import-json">Importar JSON</button>
+      <input type="file" id="input-json-file" accept=".json" style="display:none" />
+      <button id="btn-reset">Limpiar Datos</button>
+    </div>
+
+    <!-- Barra de avance general con rangos marcados -->
+    <div id="gauge-bar-wrapper">
+      <div class="progress-bar-bg">
+        <div class="marker marker-red"></div>
+        <div class="marker marker-yellow"></div>
+        <div class="marker marker-green"></div>
+        <div class="progress-bar-fill" id="gauge-bar-fill"></div>
+      </div>
+      <div class="gauge-text" id="gauge-text">0.0 % alcanzado / 100.0 % pendiente</div>
+    </div>
+
+    <!-- Barras de categoría -->
+    <div id="categories-bars"></div>
+
+    <!-- Secciones colapsables con indicadores -->
+    <div id="categorias-secciones"></div>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="modal-title">Observaciones</span>
+        <span id="modal-close" class="modal-close">✖️</span>
+      </div>
+      <div class="modal-content">
+        <label>Descripción del Indicador:</label>
+        <textarea id="obs-descripcion"></textarea>
+        <label>Fórmula de Cálculo:</label>
+        <textarea id="obs-formula"></textarea>
+        <label>Fuente de Datos:</label>
+        <input type="text" id="obs-fuente" />
+        <label>Comentarios / Notas:</label>
+        <textarea id="obs-comentarios"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-cancel-modal">Cancelar</button>
+        <button id="btn-save-modal">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const estructuraInicial = {
+        "Gobernanza y Liderazgo": [
+          { nombre: "Adherencia al Código de Conducta y Ética" },
+          { nombre: "Frecuencia de Comunicación del Liderazgo y Nivel de Involucramiento" },
+          { nombre: "Porcentaje de Cumplimiento de Políticas Anticorrupción" },
+          { nombre: "Recursos Asignados a la Función de Cumplimiento" }
+        ],
+        "Gestión de Riesgos": [
+          { nombre: "Cumplimiento de Declaración de Intereses" },
+          { nombre: "Índice de Efectividad en Mitigación de Riesgos" },
+          { nombre: "Integración del Análisis de Riesgo en Contratación" },
+          { nombre: "Nivel de Riesgo Residual de Corrupción" },
+          { nombre: "Porcentaje de Procesos con Evaluación de Riesgo de Corrupción" }
+        ],
+        "Capacitación y Cultura Ética": [
+          { nombre: "Cobertura de Formación en Integridad y Ética" },
+          { nombre: "Índice de Efectividad de la Formación Ética" },
+          { nombre: "Nivel de Percepción sobre Cultura Ética" },
+          { nombre: "Conocimiento de la Gestión de Conflictos de Interés y Áreas Grises" },
+          { nombre: "Porcentaje de Servidores que Conocen los Canales de Denuncia" }
+        ],
+        "Sistema de Denuncias": [
+          { nombre: "Número de Denuncias Recibidas y Clasificadas" },
+          { nombre: "Tiempo Promedio de Respuesta Inicial" },
+          { nombre: "Porcentaje de Resolución de Casos" },
+          { nombre: "Índice de Satisfacción de Denunciantes" },
+          { nombre: "Trazabilidad del Proceso Sancionatorio" }
+        ],
+        "Transparencia y Rendición de Cuentas": [
+          { nombre: "Porcentaje de Cumplimiento en Transparencia Activa" },
+          { nombre: "Tiempo Promedio de Respuesta a Solicitudes de Información" },
+          { nombre: "Procesamiento de Información Confidencial" },
+          { nombre: "Índice de Participación Ciudadana" }
+        ],
+        "Control Interno y Monitoreo": [
+          { nombre: "Porcentaje de Recomendaciones de Auditoría Implementadas" },
+          { nombre: "Tasa de Uso de Excepciones sin Procedimiento Ordinario" },
+          { nombre: "Verificación de Procedimiento de Proveedor Único" },
+          { nombre: "Porcentaje de Controles Evaluados Satisfactoriamente" },
+          { nombre: "Índice de Seguimiento a Medidas Correctivas" }
+        ],
+        "Resultados e Impacto": [
+          { nombre: "Índice de Percepción de Integridad Institucional" },
+          { nombre: "Variación porcentual interanual en el Índice de Percepción de la Corrupción (IPC)" },
+          { nombre: "Número de Sanciones Aplicadas por Faltas Éticas" },
+          { nombre: "Impacto Económico de Contratación Irregular" },
+          { nombre: "Porcentaje de Casos de Conflicto de Interés Resueltos por Abstención" },
+          { nombre: "Porcentaje de Reducción en Riesgos de Corrupción" },
+          { nombre: "Costo-Beneficio del Programa de Integridad" }
+        ]
+      };
+
+      let datos = {};
+
+      const gaugeFillEl = document.getElementById('gauge-bar-fill');
+      const gaugeTextEl = document.getElementById('gauge-text');
+
+      const modalOverlay = document.getElementById('modal-overlay');
+      const modalTitle = document.getElementById('modal-title');
+      const textareaDesc = document.getElementById('obs-descripcion');
+      const textareaForm = document.getElementById('obs-formula');
+      const inputFuente = document.getElementById('obs-fuente');
+      const textareaCom = document.getElementById('obs-comentarios');
+      const btnSaveModal = document.getElementById('btn-save-modal');
+      const btnCancelModal = document.getElementById('btn-cancel-modal');
+      const btnClose = document.getElementById('modal-close');
+      let indicadorActual = null;
+
+      function guardarDatos() {
+        localStorage.setItem('dashboardInt_observaciones', JSON.stringify(datos));
+      }
+      function cargarDatos() {
+        const raw = localStorage.getItem('dashboardInt_observaciones');
+        if (raw) {
+          try {
+            datos = JSON.parse(raw);
+          } catch (e) {
+            console.warn('No se pudo parsear datos guardados:', e);
+          }
+        }
+      }
+
+      const categoriesContainer = document.getElementById('categories-bars');
+      const categoriasContainer = document.getElementById('categorias-secciones');
+
+      function createCategoryBarElement(catName) {
+        const wrapper = document.createElement('div');
+        wrapper.classList.add('category-bar');
+        const title = document.createElement('div');
+        title.textContent = catName;
+        const barWrapper = document.createElement('div');
+        barWrapper.classList.add('bar-wrapper');
+        const barFill = document.createElement('div');
+        barFill.classList.add('bar-fill');
+        barFill.setAttribute('data-cat', catName);
+        barWrapper.appendChild(barFill);
+        const label = document.createElement('div');
+        label.classList.add('bar-label');
+        label.textContent = '0 %';
+        label.setAttribute('data-cat-label', catName);
+        wrapper.append(title, barWrapper, label);
+        return wrapper;
+      }
+
+      function crearSeccionCategoria(catName, indicList) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = catName;
+        details.appendChild(summary);
+
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        thead.innerHTML = `<tr>
+          <th>Indicador</th>
+          <th>Puntuación (1–5)</th>
+          <th>Observaciones</th>
+          <th>Acciones</th>
+        </tr>`;
+        table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        tbody.setAttribute('data-cat-body', catName);
+
+        indicList.forEach(ind => {
+          const tr = crearFila(catName, ind.nombre);
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        details.appendChild(table);
+
+        const btnAdd = document.createElement('button');
+        btnAdd.textContent = '➕ Añadir Indicador';
+        btnAdd.classList.add('add-indicator-btn');
+        btnAdd.addEventListener('click', () => {
+          const tr = crearFila(catName, 'Nuevo indicador');
+          tbody.appendChild(tr);
+          actualizarDashboard();
+        });
+        details.append(btnAdd);
+
+        return details;
+      }
+
+      function crearFila(catName, nombre) {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = nombre;
+        tdName.setAttribute('data-nombre', nombre);
+
+        const tdSelect = document.createElement('td');
+        const sel = document.createElement('select');
+        for (let v = 1; v <= 5; v++) {
+          const opt = document.createElement('option');
+          opt.value = v;
+          opt.text = v;
+          sel.appendChild(opt);
+        }
+        sel.value = 1;
+        sel.addEventListener('change', () => {
+          actualizarDashboard();
+        });
+        tdSelect.appendChild(sel);
+
+        const tdObs = document.createElement('td');
+        const btnObs = document.createElement('button');
+        btnObs.textContent = 'ℹ️';
+        btnObs.addEventListener('click', () => {
+          abrirModal(catName, nombre);
+        });
+        tdObs.appendChild(btnObs);
+
+        const tdAcc = document.createElement('td');
+        tdAcc.classList.add('actions');
+        const btnEdit = document.createElement('button');
+        btnEdit.textContent = '✏️';
+        btnEdit.addEventListener('click', () => {
+          const nuevo = prompt('Editar nombre del indicador:', tdName.textContent);
+          if (nuevo !== null && nuevo.trim() !== '') {
+            tdName.textContent = nuevo;
+            tdName.setAttribute('data-nombre', nuevo);
+          }
+        });
+        const btnDel = document.createElement('button');
+        btnDel.textContent = '❌';
+        btnDel.addEventListener('click', () => {
+          if (confirm('¿Eliminar este indicador?')) {
+            tr.remove();
+            actualizarDashboard();
+          }
+        });
+        tdAcc.append(btnEdit, btnDel);
+
+        tr.append(tdName, tdSelect, tdObs, tdAcc);
+        return tr;
+      }
+
+      function abrirModal(catName, nombreInd) {
+        indicadorActual = { cat: catName, nombre: nombreInd };
+        modalTitle.textContent = nombreInd;
+
+        const key = catName + '||' + nombreInd;
+        const obj = datos[key] || {};
+        textareaDesc.value = obj.descripcion || '';
+        textareaForm.value = obj.formula || '';
+        inputFuente.value = obj.fuente || '';
+        textareaCom.value = obj.comentarios || '';
+
+        modalOverlay.style.display = 'flex';
+      }
+
+      btnClose.addEventListener('click', () => {
+        modalOverlay.style.display = 'none';
+      });
+      btnCancelModal.addEventListener('click', () => {
+        modalOverlay.style.display = 'none';
+      });
+      btnSaveModal.addEventListener('click', () => {
+        if (!indicadorActual) {
+          modalOverlay.style.display = 'none';
+          return;
+        }
+        const key = indicadorActual.cat + '||' + indicadorActual.nombre;
+        datos[key] = {
+          descripcion: textareaDesc.value,
+          formula: textareaForm.value,
+          fuente: inputFuente.value,
+          comentarios: textareaCom.value
+        };
+        guardarDatos();
+        modalOverlay.style.display = 'none';
+      });
+      modalOverlay.addEventListener('click', ev => {
+        if (ev.target === modalOverlay) {
+          modalOverlay.style.display = 'none';
+        }
+      });
+
+      Object.keys(estructuraInicial).forEach(cat => {
+        const el = createCategoryBarElement(cat);
+        categoriesContainer.append(el);
+      });
+      Object.keys(estructuraInicial).forEach(cat => {
+        const sec = crearSeccionCategoria(cat, estructuraInicial[cat]);
+        categoriasContainer.append(sec);
+      });
+
+      cargarDatos();
+      actualizarDashboard();
+
+      function actualizarDashboard() {
+        let totalLog = 0;
+        let totalMax = 0;
+        Object.keys(estructuraInicial).forEach(cat => {
+          const tbody = document.querySelector(`tbody[data-cat-body="${cat}"]`);
+          if (!tbody) return;
+          const filas = Array.from(tbody.querySelectorAll('tr'));
+          let sumaCat = 0;
+          let maxCat = filas.length * 5;
+          filas.forEach(tr => {
+            const val = parseInt(tr.querySelector('select').value);
+            sumaCat += val;
+          });
+          const pct = maxCat > 0 ? (sumaCat / maxCat) * 100 : 0;
+
+          const bar = document.querySelector(`.bar-fill[data-cat="${cat}"]`);
+          const lbl = document.querySelector(`[data-cat-label="${cat}"]`);
+          if (bar && lbl) {
+            bar.style.width = pct.toFixed(1) + '%';
+            lbl.textContent = pct.toFixed(1) + ' %';
+            if (pct <= 50) bar.style.backgroundColor = 'var(--red)';
+            else if (pct < 70) bar.style.backgroundColor = 'var(--yellow)';
+            else bar.style.backgroundColor = 'var(--green)';
+          }
+
+          totalLog += sumaCat;
+          totalMax += maxCat;
+        });
+
+        const pctGen = totalMax > 0 ? (totalLog / totalMax) * 100 : 0;
+        const safePct = Math.min(100, Math.max(0, pctGen));
+        gaugeFillEl.style.width = safePct.toFixed(1) + '%';
+
+        let bgColor;
+        if (safePct <= 50) bgColor = 'var(--red)';
+        else if (safePct < 70) bgColor = 'var(--yellow)';
+        else bgColor = 'var(--green)';
+        gaugeFillEl.style.background = bgColor;
+
+        const faltante = (100 - safePct).toFixed(1);
+        gaugeTextEl.textContent = `${safePct.toFixed(1)} % alcanzado / ${faltante} % pendiente`;
+      }
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const snapshot = {};
+        Object.keys(estructuraInicial).forEach(cat => {
+          const tbody = document.querySelector(`tbody[data-cat-body="${cat}"]`);
+          if (!tbody) return;
+          const filas = Array.from(tbody.querySelectorAll('tr'));
+          snapshot[cat] = filas.map(tr => {
+            const nombre = tr.querySelector('td[data-nombre]').textContent;
+            const valor = parseInt(tr.querySelector('select').value);
+            const key = cat + '||' + nombre;
+            const obs = datos[key] || {};
+            return {
+              nombre,
+              valor,
+              observaciones: obs
+            };
+          });
+        });
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'dashboard_integridad_completo.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        document.getElementById('input-json-file').click();
+      });
+      document.getElementById('input-json-file').addEventListener('change', ev => {
+        const file = ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const obj = JSON.parse(e.target.result);
+            Object.keys(obj).forEach(cat => {
+              const arr = obj[cat];
+              const tbody = document.querySelector(`tbody[data-cat-body="${cat}"]`);
+              if (!tbody) return;
+              tbody.innerHTML = '';
+              arr.forEach(item => {
+                const tr = crearFila(cat, item.nombre);
+                tr.querySelector('select').value = item.valor;
+                tbody.appendChild(tr);
+                const key = cat + '||' + item.nombre;
+                datos[key] = item.observaciones || {};
+              });
+            });
+            guardarDatos();
+            actualizarDashboard();
+          } catch (err) {
+            alert('Error al importar JSON');
+            console.error('Import error:', err);
+          }
+        };
+        reader.readAsText(file);
+      });
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        if (confirm('¿Deseas limpiar todos los datos guardados?')) {
+          localStorage.removeItem('dashboardInt_observaciones');
+          location.reload();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
